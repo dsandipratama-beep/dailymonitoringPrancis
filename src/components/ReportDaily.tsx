@@ -220,14 +220,17 @@ export default function ReportDaily({ filters, filteredDocs, allDocs, setDocumen
                 // Calculate operational status
                 const totalLoad = newDocs.length + pendingDocs.length;
                 const statusLabel = 
-                  pendingDocs.length > 5 ? 'Overloaded' : 
-                  pendingDocs.length > 0 ? 'Tertunda Ringan' : 
+                  pendingDocs.some(d => d.delayStatus === 'tunda_7') ? 'Tunda Berat' :
+                  pendingDocs.some(d => d.delayStatus === 'tunda_3') ? 'Tunda Sedang' :
+                  pendingDocs.some(d => d.delayStatus === 'tunda_1') ? 'Tunda Ringan' :
+                  pendingDocs.length > 0 ? 'Tunda Ringan' :
                   totalLoad > 0 ? 'Lancar / Bersih' : 'Senggang';
                 
                 const badgeColor = 
-                  statusLabel === 'Overloaded' ? 'bg-red-50 text-red-700 dark:bg-red-950/20 dark:text-red-400 border border-red-200/50' :
-                  statusLabel === 'Tertunda Ringan' ? 'bg-amber-50 text-amber-750 dark:bg-amber-950/20 dark:text-amber-400 border border-amber-200/50' :
-                  statusLabel === 'Lancar / Bersih' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400 border border-emerald-200/50' :
+                  statusLabel === 'Tunda Berat' ? 'bg-red-50 text-red-700 dark:bg-red-955/20 dark:text-red-400 border border-red-200/50' :
+                  statusLabel === 'Tunda Sedang' ? 'bg-orange-50 text-orange-700 dark:bg-orange-955/20 dark:text-orange-400 border border-orange-200/50' :
+                  statusLabel === 'Tunda Ringan' ? 'bg-yellow-50 text-yellow-800 dark:bg-yellow-955/20 dark:text-yellow-400 border border-yellow-200/50' :
+                  statusLabel === 'Lancar / Bersih' ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-955/20 dark:text-emerald-400 border border-emerald-200/50' :
                   'bg-slate-50 text-slate-500 dark:bg-slate-800/60 dark:text-slate-400 border border-slate-205';
 
                 // Dynamic MTD columns calculation
@@ -437,15 +440,15 @@ export default function ReportDaily({ filters, filteredDocs, allDocs, setDocumen
           </div>
           <div className="flex items-center space-x-2 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-850">
             <span className="w-3.5 h-3.5 rounded bg-yellow-400"></span>
-            <span className="text-slate-605 dark:text-slate-300 font-medium">Tunda &gt; 1 Hari</span>
+            <span className="text-slate-605 dark:text-slate-300 font-medium font-bold text-yellow-600 dark:text-yellow-400">Tunda Ringan (&gt; 1 Hari)</span>
           </div>
           <div className="flex items-center space-x-2 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-850">
             <span className="w-3.5 h-3.5 rounded bg-orange-500"></span>
-            <span className="text-slate-605 dark:text-slate-300 font-medium">Tunda &gt; 3 Hari</span>
+            <span className="text-slate-605 dark:text-slate-300 font-medium font-bold text-orange-600 dark:text-orange-400">Tunda Sedang (&gt; 3 Hari)</span>
           </div>
           <div className="flex items-center space-x-2 bg-slate-50 dark:bg-slate-950 px-2.5 py-1.5 rounded-lg border border-slate-100 dark:border-slate-850">
             <span className="w-3.5 h-3.5 rounded bg-red-600"></span>
-            <span className="text-slate-605 dark:text-slate-300 font-bold">Tunda &gt; 7 Hari</span>
+            <span className="text-slate-605 dark:text-slate-300 font-bold text-red-655 dark:text-red-400">Tunda Berat (&gt; 7 Hari)</span>
           </div>
         </div>
       </div>

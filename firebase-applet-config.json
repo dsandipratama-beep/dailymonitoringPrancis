@@ -3,6 +3,7 @@
   "appId": "1:450012182532:web:c4562a4857074cd7681d51",
   "apiKey": "AIzaSyBiXhphHPrArwkpV6cBU35tygPdj-EaD1o",
   "authDomain": "chromatic-aria-b8gvj.firebaseapp.com",
+  "firestoreDatabaseId": "ai-studio-c5700c2f-cb26-4804-918a-f9e032fd7b3d",
   "storageBucket": "chromatic-aria-b8gvj.firebasestorage.app",
   "messagingSenderId": "450012182532",
   "measurementId": ""

@@ -47,9 +47,9 @@ export const downloadWeeklyExcel = (
   // Sheet 2: Detail Transaksi Dokumen
   const detailData = weeklyDocs.map((doc, idx) => {
     let delayLabel = 'Kirim Hari Ini';
-    if (doc.delayStatus === 'tunda_1') delayLabel = 'Tunda >1 Hari';
-    if (doc.delayStatus === 'tunda_3') delayLabel = 'Tunda >3 Hari';
-    if (doc.delayStatus === 'tunda_7') delayLabel = 'Tunda >7 Hari';
+    if (doc.delayStatus === 'tunda_1') delayLabel = 'Tunda Ringan';
+    if (doc.delayStatus === 'tunda_3') delayLabel = 'Tunda Sedang';
+    if (doc.delayStatus === 'tunda_7') delayLabel = 'Tunda Berat';
 
     return {
       'No': idx + 1,
@@ -201,9 +201,9 @@ export const downloadWeeklyPDF = (
     }
 
     let delayLabel = 'Kirim Hari Ini';
-    if (docItem.delayStatus === 'tunda_1') delayLabel = 'Tunda >1 Hari';
-    if (docItem.delayStatus === 'tunda_3') delayLabel = 'Tunda >3 Hari';
-    if (docItem.delayStatus === 'tunda_7') delayLabel = 'Tunda >7 Hari';
+    if (docItem.delayStatus === 'tunda_1') delayLabel = 'Tunda Ringan';
+    if (docItem.delayStatus === 'tunda_3') delayLabel = 'Tunda Sedang';
+    if (docItem.delayStatus === 'tunda_7') delayLabel = 'Tunda Berat';
 
     doc.text(docItem.id, 18, currentY + 4.5);
     doc.text(docItem.date, 55, currentY + 4.5);
@@ -268,9 +268,9 @@ export const downloadMonthlyExcel = (
   // Sheet 2: Detail Transaksi Bulanan Sesi Ini
   const detailData = monthlyDocs.map((doc, idx) => {
     let delayLabel = 'Kirim Hari Ini';
-    if (doc.delayStatus === 'tunda_1') delayLabel = 'Tunda >1 Hari';
-    if (doc.delayStatus === 'tunda_3') delayLabel = 'Tunda >3 Hari';
-    if (doc.delayStatus === 'tunda_7') delayLabel = 'Tunda >7 Hari';
+    if (doc.delayStatus === 'tunda_1') delayLabel = 'Tunda Ringan';
+    if (doc.delayStatus === 'tunda_3') delayLabel = 'Tunda Sedang';
+    if (doc.delayStatus === 'tunda_7') delayLabel = 'Tunda Berat';
 
     return {
       'No': idx + 1,
@@ -416,9 +416,9 @@ export const downloadMonthlyPDF = (
     }
 
     let delayLabel = 'Kirim Hari Ini';
-    if (docItem.delayStatus === 'tunda_1') delayLabel = 'Tunda >1 Hari';
-    if (docItem.delayStatus === 'tunda_3') delayLabel = 'Tunda >3 Hari';
-    if (docItem.delayStatus === 'tunda_7') delayLabel = 'Tunda >7 Hari';
+    if (docItem.delayStatus === 'tunda_1') delayLabel = 'Tunda Ringan';
+    if (docItem.delayStatus === 'tunda_3') delayLabel = 'Tunda Sedang';
+    if (docItem.delayStatus === 'tunda_7') delayLabel = 'Tunda Berat';
 
     doc.text(docItem.id, 18, currentY + 4.5);
     doc.text(docItem.date, 55, currentY + 4.5);
@@ -462,9 +462,9 @@ export const downloadDailyExcel = (
 
   const data = dailyDocs.map((doc, idx) => {
     let delayLabel = 'Kirim Hari Ini';
-    if (doc.delayStatus === 'tunda_1') delayLabel = 'Tunda >1 Hari';
-    if (doc.delayStatus === 'tunda_3') delayLabel = 'Tunda >3 Hari';
-    if (doc.delayStatus === 'tunda_7') delayLabel = 'Tunda >7 Hari';
+    if (doc.delayStatus === 'tunda_1') delayLabel = 'Tunda Ringan';
+    if (doc.delayStatus === 'tunda_3') delayLabel = 'Tunda Sedang';
+    if (doc.delayStatus === 'tunda_7') delayLabel = 'Tunda Berat';
 
     return {
       'No': idx + 1,

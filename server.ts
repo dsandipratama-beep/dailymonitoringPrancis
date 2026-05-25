@@ -2,6 +2,8 @@ import express from "express";
 import path from "path";
 import fs from "fs";
 import { createServer as createViteServer } from "vite";
+import { initializeApp } from "firebase/app";
+import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc, updateDoc } from "firebase/firestore";
 
 async function startServer() {
   const app = express();
@@ -10,83 +12,136 @@ async function startServer() {
   // Mendukung parsing JSON body
   app.use(express.json());
 
-  // Database in-memory sederhana dengan fallback file db.json demi persistensi harian
-  let documents: any[] = [];
+  // Membaca konfigurasi Firebase
+  const configPath = path.join(process.cwd(), "firebase-applet-config.json");
+  if (!fs.existsSync(configPath)) {
+    throw new Error("Berkas firebase-applet-config.json tidak ditemukan!");
+  }
+  const firebaseConfig = JSON.parse(fs.readFileSync(configPath, "utf-8"));
+
+  // Inisialisasi Firebase & Firestore
+  const firebaseApp = initializeApp(firebaseConfig);
+  const db = getFirestore(firebaseApp, firebaseConfig.firestoreDatabaseId);
+
+  console.log("[FIREBASE] Berhasil terhubung ke Firestore:", firebaseConfig.projectId);
+
+  // Cek apakah ada data lokal lama di db.json untuk dimigrasikan ke Firestore
   const dbPath = path.join(process.cwd(), "db.json");
   if (fs.existsSync(dbPath)) {
     try {
-      documents = JSON.parse(fs.readFileSync(dbPath, "utf-8"));
+      const localDocs = JSON.parse(fs.readFileSync(dbPath, "utf-8"));
+      if (Array.isArray(localDocs) && localDocs.length > 0) {
+        console.log(`[SEED] Menemukan ${localDocs.length} data lokal di db.json. Mengunggah ke Firestore jika kosong...`);
+        const querySnapshot = await getDocs(collection(db, "documents"));
+        if (querySnapshot.empty) {
+          console.log("[SEED] Firestore kosong. Memulai migrasi otomatis dari db.json ke Firestore...");
+          for (const docItem of localDocs) {
+            if (docItem && docItem.id) {
+              await setDoc(doc(db, "documents", docItem.id), docItem);
+            }
+          }
+          console.log("[SEED] Migrasi otomatis dari db.json ke Firestore berhasil!");
+        } else {
+          console.log("[SEED] Firestore sudah memiliki data. Migrasi dilewati.");
+        }
+      }
     } catch (e) {
-      console.error("Gagal membaca db.json, menggunakan data kosong harian.");
+      console.error("[SEED] Gagal melakukan migrasi data lokal:", e);
     }
   }
 
   // API 1: Mendapatkan seluruh daftar dokumen ledger
-  app.get("/api/documents", (req, res) => {
-    res.json(documents);
+  app.get("/api/documents", async (req, res) => {
+    try {
+      const querySnapshot = await getDocs(collection(db, "documents"));
+      const docs: any[] = [];
+      querySnapshot.forEach((docRef) => {
+        docs.push(docRef.data());
+      });
+      
+      // Urutkan dokumen: tanggal terbaru lebih dulu, lalu ID secara alfabetis descending
+      docs.sort((a, b) => {
+        const dateA = a.date || "";
+        const dateB = b.date || "";
+        if (dateA !== dateB) return dateB.localeCompare(dateA);
+        return (b.id || "").localeCompare(a.id || "");
+      });
+
+      res.json(docs);
+    } catch (err: any) {
+      console.error("Gagal mendapatkan dokumen dari Firestore:", err);
+      res.status(500).json({ error: "Gagal mengambil data dari database awan" });
+    }
   });
 
   // API 2: Menyimpan dokumen baru
-  app.post("/api/documents", (req, res) => {
-    const newDoc = req.body;
-    if (!newDoc || !newDoc.id) {
-      return res.status(400).json({ error: "Nomor ID dokumen diperlukan" });
-    }
-    
-    // Cegah duplikasi ID Dokumen di backend
-    if (documents.some((d) => d.id.toLowerCase() === newDoc.id.toLowerCase())) {
-      return res.status(400).json({ error: "Nomor ID Dokumen sudah terdaftar di server database." });
-    }
-    
-    documents.unshift(newDoc);
+  app.post("/api/documents", async (req, res) => {
     try {
-      fs.writeFileSync(dbPath, JSON.stringify(documents, null, 2));
-    } catch (e) {
-      console.error("Gagal menulis update dokumen ke db.json", e);
+      const newDoc = req.body;
+      if (!newDoc || !newDoc.id) {
+        return res.status(400).json({ error: "Nomor ID dokumen diperlukan" });
+      }
+
+      // Cegah duplikasi ID Dokumen di backend
+      const querySnapshot = await getDocs(collection(db, "documents"));
+      let exists = false;
+      querySnapshot.forEach((docRef) => {
+        const data = docRef.data();
+        if (data.id && data.id.toLowerCase() === newDoc.id.toLowerCase()) {
+          exists = true;
+        }
+      });
+
+      if (exists) {
+        return res.status(400).json({ error: "Nomor ID Dokumen sudah terdaftar di server database." });
+      }
+
+      await setDoc(doc(db, "documents", newDoc.id), newDoc);
+      res.status(201).json(newDoc);
+    } catch (err: any) {
+      console.error("Gagal menyimpan dokumen baru ke Firestore:", err);
+      res.status(500).json({ error: "Gagal menyimpan dokumen ke database awan" });
     }
-    res.status(201).json(newDoc);
   });
 
   // API 3: Menghapus (Revoke/Delete) dokumen berasarkan ID
-  app.delete("/api/documents/:id", (req, res) => {
-    const { id } = req.params;
-    documents = documents.filter((d) => d.id !== id);
+  app.delete("/api/documents/:id", async (req, res) => {
     try {
-      fs.writeFileSync(dbPath, JSON.stringify(documents, null, 2));
-    } catch (e) {
-      console.error("Gagal menyimpan penghapusan dokumen ke db.json", e);
+      const { id } = req.params;
+      await deleteDoc(doc(db, "documents", id));
+      res.json({ success: true, id });
+    } catch (err: any) {
+      console.error("Gagal menghapus dokumen dari Firestore:", err);
+      res.status(500).json({ error: "Gagal menghapus dokumen dari database awan" });
     }
-    res.json({ success: true, id });
   });
 
   // API 4: Menyelesaikan / rilis dokumen tunda (Resolve)
-  app.post("/api/documents/:id/resolve", (req, res) => {
-    const { id } = req.params;
-    const { resolvedOn } = req.body;
-    
-    documents = documents.map((d) => 
-      d.id === id ? { ...d, resolvedOn } : d
-    );
-    
+  app.post("/api/documents/:id/resolve", async (req, res) => {
     try {
-      fs.writeFileSync(dbPath, JSON.stringify(documents, null, 2));
-    } catch (e) {
-      console.error("Gagal menyinkronkan status penyelesaian ke db.json", e);
+      const { id } = req.params;
+      const { resolvedOn } = req.body;
+      
+      await updateDoc(doc(db, "documents", id), { resolvedOn });
+      res.json({ success: true, id });
+    } catch (err: any) {
+      console.error("Gagal merilis dokumen tunda di Firestore:", err);
+      res.status(500).json({ error: "Gagal menyelaraskan status penyelesaian di database awan" });
     }
-    res.json({ success: true, id });
   });
 
   // API 5: Factory Reset Database
-  app.post("/api/documents/reset", (req, res) => {
-    documents = [];
+  app.post("/api/documents/reset", async (req, res) => {
     try {
-      if (fs.existsSync(dbPath)) {
-        fs.unlinkSync(dbPath);
+      const querySnapshot = await getDocs(collection(db, "documents"));
+      for (const document of querySnapshot.docs) {
+        await deleteDoc(doc(db, "documents", document.id));
       }
-    } catch (e) {
-      console.error("Gagal menghapus file db.json", e);
+      res.json({ success: true });
+    } catch (err: any) {
+      console.error("Gagal meriset Firestore:", err);
+      res.status(500).json({ error: "Gagal melakukan riset database awan" });
     }
-    res.json({ success: true });
   });
 
   // Integrasi Vite Middleware untuk menyajikan frontend

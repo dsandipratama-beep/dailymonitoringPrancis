@@ -237,9 +237,9 @@ export default function Filters({ filters, setFilters, availableDates }: Filters
                 >
                   <option value="ALL">Keterlambatan (Semua)</option>
                   <option value="normal">Kirim Hari Ini</option>
-                  <option value="tunda_1">&gt; 1 Hari</option>
-                  <option value="tunda_3">&gt; 3 Hari</option>
-                  <option value="tunda_7">&gt; 7 Hari</option>
+                  <option value="tunda_1">Tunda &gt; 1 Hari</option>
+                  <option value="tunda_3">Tunda &gt; 3 Hari</option>
+                  <option value="tunda_7">Tunda &gt; 7 Hari</option>
                 </select>
 
                 <select

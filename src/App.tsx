@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { CalendarRange, Activity, CalendarDays, HelpCircle, FileSpreadsheet, Sparkles, Building, Moon, Sun, ShieldCheck } from 'lucide-react';
+import { CalendarRange, Activity, CalendarDays, HelpCircle, FileSpreadsheet, Sparkles, Building, Moon, Sun, ShieldCheck, FileDown, Loader2 } from 'lucide-react';
 import { FilterState, DocumentItem } from './types';
 import { RAW_DOCUMENTS } from './data';
 import { enrichDocumentForDate, getFormattedDateOffset } from './utils/documentHelper';
@@ -9,6 +9,9 @@ import Filters from './components/Filters';
 import ReportDaily from './components/ReportDaily';
 import ReportMonthly from './components/ReportMonthly';
 import AdminPanel from './components/AdminPanel';
+import ExecutiveSummary from './components/ExecutiveSummary';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'daily' | 'monthly' | 'admin'>('daily');
@@ -30,7 +33,7 @@ export default function App() {
       try {
         const response = await fetch('/api/documents');
         if (response.ok) {
-          const remoteDocs = await response.ok ? await response.json() : null;
+          const remoteDocs = await response.json();
           if (remoteDocs) {
             setDocuments(remoteDocs);
             localStorage.setItem('france_wh_documents', JSON.stringify(remoteDocs));
@@ -117,6 +120,64 @@ export default function App() {
 
   const toggleTheme = () => {
     setThemeMode(prev => prev === 'light' ? 'dark' : 'light');
+  };
+
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState(false);
+
+  const handleDownloadPDF = async () => {
+    const element = document.getElementById('dashboard-capture-area');
+    if (!element) return;
+    
+    setIsGeneratingPdf(true);
+    try {
+      // Small pause to let any UI updates or layout changes settle
+      await new Promise(resolve => setTimeout(resolve, 300));
+
+      const canvas = await html2canvas(element, {
+        scale: 1.5, // 1.5 is ideal for modern screens and avoids browser out-of-memory
+        useCORS: true,
+        allowTaint: true,
+        logging: false,
+        scrollX: 0,
+        scrollY: 0,
+        backgroundColor: themeMode === 'dark' ? '#0b0f19' : '#f8fafc', // match active looking background
+        onclone: (clonedDoc) => {
+          const el = clonedDoc.getElementById('dashboard-capture-area');
+          if (el) {
+            el.style.padding = '12px';
+            el.style.width = '1200px'; // Lock a consistent width for pdf render quality
+          }
+        }
+      });
+
+      const imgData = canvas.toDataURL('image/png');
+      const pdf = new jsPDF('p', 'mm', 'a4');
+      
+      const imgWidth = 210; // A4 layout width in mm
+      const pageHeight = 295; // A4 layout page height in mm
+      const imgHeight = (canvas.height * imgWidth) / canvas.width;
+      let heightLeft = imgHeight;
+      let position = 0;
+
+      pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+      heightLeft -= pageHeight;
+
+      while (heightLeft >= 0) {
+        position = heightLeft - imgHeight;
+        pdf.addPage();
+        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight, undefined, 'FAST');
+        heightLeft -= pageHeight;
+      }
+
+      const activeLabel = activeTab === 'daily' ? 'Harian' : 'Bulanan';
+      const dateName = filters.startDate;
+      pdf.save(`Dashboard_Prancis_${activeLabel}_${dateName}.pdf`);
+    } catch (error) {
+      console.error('Gagal membuat PDF:', error);
+      alert('Gagal mengunduh PDF Dashboard: ' + (error instanceof Error ? error.message : String(error)));
+    } finally {
+      setIsGeneratingPdf(false);
+    }
   };
 
   React.useEffect(() => {
@@ -211,6 +272,28 @@ export default function App() {
               <span>Status: <strong className="text-emerald-500 font-extrabold">LIVE SYNC</strong></span>
             </div>
 
+            {/* Dynamic PDF Downloader of the precise Dashboard view */}
+            {activeTab !== 'admin' && (
+              <button
+                disabled={isGeneratingPdf}
+                onClick={handleDownloadPDF}
+                className="flex items-center space-x-1.5 px-3 py-2 bg-gradient-to-r from-rose-505 to-red-600 hover:from-rose-600 hover:to-red-700 text-white disabled:opacity-50 text-xs font-black rounded-xl shadow-sm transition-all cursor-pointer group"
+                title="Unduh seluruh tampilan laporan dashboard persis seperti yang Anda lihat saat ini"
+              >
+                {isGeneratingPdf ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    <span>Sedang Menyusun...</span>
+                  </>
+                ) : (
+                  <>
+                    <FileDown className="w-4 h-4 group-hover:scale-110 duration-200 shrink-0" />
+                    <span>Download PDF Dashboard</span>
+                  </>
+                )}
+              </button>
+            )}
+
             {/* Real-time single theme toggler without labels */}
             <button 
               onClick={toggleTheme}
@@ -230,7 +313,7 @@ export default function App() {
 
         {/* Render Dashboard Filters & Statistics ONLY when not on the Admin Input view */}
         {activeTab !== 'admin' && (
-          <>
+          <div id="dashboard-capture-area" className="space-y-6 p-1 rounded-2xl">
             {/* Dynamic Filters component */}
             <Filters 
               filters={filters} 
@@ -240,7 +323,29 @@ export default function App() {
 
             {/* Bento Top KPI Summary cards */}
             <SummaryStats filteredDocs={filteredDocs} allDocs={documents} />
-          </>
+
+            {/* Dynamic Executive Summary card */}
+            <ExecutiveSummary filteredDocs={filteredDocs} />
+
+            {/* Render Active Reports tabs inside Dashboard Monitoring */}
+            <div className="space-y-4">
+              {activeTab === 'daily' && (
+                <ReportDaily 
+                  filters={filters} 
+                  filteredDocs={filteredDocs} 
+                  allDocs={documents}
+                  setDocuments={setDocuments}
+                />
+              )}
+
+              {activeTab === 'monthly' && (
+                <ReportMonthly 
+                  filters={filters}
+                  allDocs={documents}
+                />
+              )}
+            </div>
+          </div>
         )}
 
         {/* Dedicated Admin Input Workspace portal of PT Transactions (TRB & Invoices) */}
@@ -251,27 +356,6 @@ export default function App() {
               setDocuments={setDocuments} 
               currentDate={filters.startDate} 
             />
-          </div>
-        )}
-
-        {/* Render Active Reports tabs inside Dashboard Monitoring */}
-        {activeTab !== 'admin' && (
-          <div className="space-y-4">
-            {activeTab === 'daily' && (
-              <ReportDaily 
-                filters={filters} 
-                filteredDocs={filteredDocs} 
-                allDocs={documents}
-                setDocuments={setDocuments}
-              />
-            )}
-
-            {activeTab === 'monthly' && (
-              <ReportMonthly 
-                filters={filters}
-                allDocs={documents}
-              />
-            )}
           </div>
         )}
       </main>

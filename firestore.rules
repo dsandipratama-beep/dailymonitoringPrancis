@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Catch-all default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    match /documents/{documentId} {
+      allow read: if true;
+      allow create, update: if isValidDocument(request.resource.data);
+      allow delete: if true;
+    }
+
+    function isValidDocument(data) {
+      return data.id is string && data.id.size() <= 128
+        && data.date is string && data.date.size() <= 20
+        && data.companyId is string && data.companyId.size() <= 64
+        && data.docType is string && (data.docType == 'TRB' || data.docType == 'Invoice')
+        && data.category is string && (data.category == 'New' || data.category == 'Pending' || data.category == 'Resolved')
+        && data.delayStatus is string
+        && (!('resolvedOn' in data) || data.resolvedOn is string);
+    }
+  }
+}

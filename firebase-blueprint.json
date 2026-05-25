@@ -1,0 +1,25 @@
+{
+  "entities": {
+    "DocumentItem": {
+      "title": "DocumentItem",
+      "description": "Daftar transaksi harian/tunda TRB & Invoice",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Nomor unik surat jalan TRB atau Invoice" },
+        "date": { "type": "string", "description": "Tanggal dokumen (YYYY-MM-DD)" },
+        "companyId": { "type": "string", "description": "ID Perusahaan (misal PT_BAPJ, PT_KID)" },
+        "docType": { "type": "string", "description": "Jenis dokumen (TRB atau Invoice)" },
+        "category": { "type": "string", "description": "Kategori dokumen (New atau Pending)" },
+        "delayStatus": { "type": "string", "description": "Status tunda (normal, tunda_1, tunda_3, tunda_7)" },
+        "resolvedOn": { "type": "string", "description": "Tanggal penyelesaian (YYYY-MM-DD)" }
+      },
+      "required": ["id", "date", "companyId", "docType", "category", "delayStatus"]
+    }
+  },
+  "firestore": {
+    "documents/{documentId}": {
+      "schema": "DocumentItem",
+      "description": "Kumpulan seluruh transaksi TRB dan Invoice"
+    }
+  }
+}
